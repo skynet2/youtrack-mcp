@@ -37,6 +37,7 @@ var rootCmd = &cobra.Command{
 			BaseURL:    cfg.URL,
 			Token:      cfg.Token,
 			HTTPClient: &http.Client{Timeout: cfg.Timeout},
+			Headers:    cfg.Headers,
 		})
 
 		srv := mcp.NewServer(client, logger, "0.1.0")

@@ -27,6 +27,13 @@ or set env vars (prefix `YOUTRACK_`):
 | `YOUTRACK_TRANSPORT` | Transport: `stdio` (default) or `http` |
 | `YOUTRACK_LISTEN_ADDR` | HTTP listen address (default `:8080`, http only) |
 | `YOUTRACK_API_KEY` | Bearer key for the HTTP transport; if empty, auth is disabled (http only) |
+| `YOUTRACK_HEADERS` | Extra headers for every YouTrack request, as comma-separated `Name=Value` pairs |
+
+If YouTrack is behind Cloudflare Access, pass a service token:
+
+    YOUTRACK_HEADERS=CF-Access-Client-Id=<id>,CF-Access-Client-Secret=<secret>
+
+In YAML, use a `headers` map. A header set in both places takes the env value.
 
 ## Usage
 
