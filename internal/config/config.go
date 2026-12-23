@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 	"time"
@@ -18,6 +19,8 @@ type Config struct {
 	Transport  string        `mapstructure:"transport"`
 	ListenAddr string        `mapstructure:"listen_addr"`
 	APIKey     string        `mapstructure:"api_key"`
+	// Headers go on every YouTrack request, e.g. Cloudflare Access service tokens.
+	Headers map[string]string `mapstructure:"headers"`
 }
 
 const (
@@ -30,7 +33,6 @@ func Load(path string) (Config, error) {
 	v.SetConfigFile(path)
 	v.SetEnvPrefix("YOUTRACK")
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
-	v.AutomaticEnv()
 
 	v.SetDefault("timeout", "30s")
 	v.SetDefault("log_level", "info")
@@ -53,6 +55,12 @@ func Load(path string) (Config, error) {
 		return Config{}, fmt.Errorf("config: unmarshal: %w", err)
 	}
 
+	headers, err := mergeHeaders(cfg.Headers, os.Getenv("YOUTRACK_HEADERS"))
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.Headers = headers
+
 	if cfg.URL == "" {
 		return Config{}, errors.New("config: url is required")
 	}
@@ -65,4 +73,27 @@ func Load(path string) (Config, error) {
 		return Config{}, fmt.Errorf("config: unknown transport %q", cfg.Transport)
 	}
 	return cfg, nil
+}
+
+// mergeHeaders adds comma-separated Name=Value pairs from env on top of the YAML headers.
+// Names are canonicalized because viper lowercases YAML keys.
+func mergeHeaders(yaml map[string]string, env string) (map[string]string, error) {
+	out := make(map[string]string, len(yaml))
+	for name, value := range yaml {
+		out[http.CanonicalHeaderKey(name)] = value
+	}
+	if strings.TrimSpace(env) == "" {
+		return out, nil
+	}
+
+	for i, pair := range strings.Split(env, ",") {
+		name, value, ok := strings.Cut(pair, "=")
+		name = strings.TrimSpace(name)
+		if !ok || name == "" {
+			// The entry may hold a secret, so report only its position.
+			return nil, fmt.Errorf("config: YOUTRACK_HEADERS entry %d is not Name=Value", i+1)
+		}
+		out[http.CanonicalHeaderKey(name)] = strings.TrimSpace(value)
+	}
+	return out, nil
 }

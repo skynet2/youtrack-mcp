@@ -118,6 +118,50 @@ func TestLoad_Success(t *testing.T) {
 	}
 }
 
+func TestLoad_Headers_Success(t *testing.T) {
+	const base = "url: https://yt.example.com\ntoken: abc123\n"
+	tests := []struct {
+		name string
+		yaml string
+		env  string
+		want map[string]string
+	}{
+		{
+			name: "yaml",
+			yaml: base + "headers:\n  X-Static: one\n",
+			want: map[string]string{"X-Static": "one"},
+		},
+		{
+			name: "env keeps equals signs in values",
+			yaml: base,
+			env:  "CF-Access-Client-Id=cid, CF-Access-Client-Secret=sec=with=eq",
+			want: map[string]string{
+				"Cf-Access-Client-Id":     "cid",
+				"Cf-Access-Client-Secret": "sec=with=eq",
+			},
+		},
+		{
+			name: "env overrides yaml and keeps the rest",
+			yaml: base + "headers:\n  CF-Access-Client-Id: yaml-cid\n  X-Static: one\n",
+			env:  "CF-Access-Client-Id=env-cid",
+			want: map[string]string{"Cf-Access-Client-Id": "env-cid", "X-Static": "one"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("YOUTRACK_HEADERS", tt.env)
+			cfgPath := filepath.Join(t.TempDir(), "config.yaml")
+			require.NoError(t, os.WriteFile(cfgPath, []byte(tt.yaml), 0o644))
+
+			cfg, err := Load(cfgPath)
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, cfg.Headers)
+		})
+	}
+}
+
 func TestLoad_Failure(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -139,6 +183,12 @@ func TestLoad_Failure(t *testing.T) {
 			name:    "unknown transport",
 			yaml:    "url: https://yt.example.com\ntoken: abc123\ntransport: grpc\n",
 			wantErr: `config: unknown transport "grpc"`,
+		},
+		{
+			name:    "malformed header env",
+			yaml:    "url: https://yt.example.com\ntoken: abc123\n",
+			env:     map[string]string{"YOUTRACK_HEADERS": "A=1,nonsense"},
+			wantErr: "config: YOUTRACK_HEADERS entry 2 is not Name=Value",
 		},
 	}
 

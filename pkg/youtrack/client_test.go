@@ -37,6 +37,30 @@ func TestClient_AuthHeader(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestClient_CustomHeaders(t *testing.T) {
+	var got http.Header
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	t.Cleanup(srv.Close)
+	client := New(Config{
+		BaseURL:    srv.URL,
+		Token:      "test-token",
+		HTTPClient: srv.Client(),
+		Headers: map[string]string{
+			"CF-Access-Client-Id":     "cid",
+			"CF-Access-Client-Secret": "sec",
+		},
+	})
+
+	require.NoError(t, client.delete(context.Background(), "/api/test", nil))
+
+	assert.Equal(t, "cid", got.Get("CF-Access-Client-Id"))
+	assert.Equal(t, "sec", got.Get("CF-Access-Client-Secret"))
+	assert.Equal(t, "Bearer test-token", got.Get("Authorization"))
+}
+
 func TestClient_ErrorHandling_Success(t *testing.T) {
 	tests := []struct {
 		name       string

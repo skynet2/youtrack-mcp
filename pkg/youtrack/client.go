@@ -16,12 +16,14 @@ type Config struct {
 	BaseURL    string
 	Token      string
 	HTTPClient *http.Client
+	Headers    map[string]string
 }
 
 type Client struct {
 	baseURL    string
 	token      string
 	httpClient *http.Client
+	headers    map[string]string
 }
 
 func New(cfg Config) *Client {
@@ -34,6 +36,7 @@ func New(cfg Config) *Client {
 		baseURL:    base,
 		token:      cfg.Token,
 		httpClient: hc,
+		headers:    cfg.Headers,
 	}
 }
 
@@ -89,6 +92,9 @@ func (c *Client) delete(ctx context.Context, path string, query url.Values) erro
 }
 
 func (c *Client) do(req *http.Request, out any) error {
+	for name, value := range c.headers {
+		req.Header.Set(name, value)
+	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	req.Header.Set("Accept", "application/json")
 
